@@ -4,7 +4,8 @@ const APP_PASSWORD = '13802001Ali';
 function unlockApp() {
   const input = document.getElementById('unlock-pin');
   const err = document.getElementById('lock-error-msg');
-  if (input.value === APP_PASSWORD) {
+  const normalized = input.value.trim().replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  if (normalized === APP_PASSWORD) {
     document.getElementById('lock-screen').classList.add('hidden');
     err.classList.add('hidden');
     input.value = '';
@@ -227,7 +228,10 @@ function switchTab(tab) {
 
 function toggleCheck(habitId, dayIdx) {
   if (!state.checks[habitId]) state.checks[habitId] = {};
-  if (state.checks[habitId][dayIdx]) {
+  const cur = state.checks[habitId][dayIdx];
+  if (cur === true) {
+    state.checks[habitId][dayIdx] = 'missed';
+  } else if (cur === 'missed') {
     delete state.checks[habitId][dayIdx];
   } else {
     state.checks[habitId][dayIdx] = true;
@@ -283,20 +287,22 @@ function renderMatrix() {
   tbody.innerHTML = '';
   state.habits.forEach(habit => {
     const checks = state.checks[habit.id] || {};
-    const doneCount = Object.keys(checks).length;
+    const doneCount = Object.values(checks).filter(v => v === true).length;
     const pct = Math.min(100, Math.round((doneCount / habit.goal) * 100));
 
     let cellsHtml = '';
     days.forEach((info, i) => {
       const dayNum = i + 1;
       const isAllowed = !habit.daysOfWeek || habit.daysOfWeek.includes(info.dow);
-      const isChecked = !!checks[dayNum];
-      const wClass = isChecked ? getWeekClass(dayNum) : '';
+      const val = checks[dayNum];
+      const isChecked = val === true;
+      const isMissed = val === 'missed';
+      const wClass = isChecked ? getWeekClass(dayNum) : (isMissed ? 'bg-red-500/20 border-red-500/60 text-red-400' : '');
       const borderRight = (dayNum === 1 || dayNum === 8 || dayNum === 15 || dayNum === 22 || dayNum === 29) ? 'border-r border-surface-700/60' : '';
       cellsHtml += `
         <td class="py-1.5 px-0.5 text-center ${borderRight}">
           <button ${isAllowed ? '' : 'disabled'} onclick="toggleCheck('${habit.id}', ${dayNum})" title="${info.shortDay} ${info.faDate}" class="habit-check ${wClass}">
-            ${isChecked ? '✓' : ''}
+            ${isChecked ? '✓' : (isMissed ? '✕' : '')}
           </button>
         </td>
       `;
@@ -343,7 +349,7 @@ function renderAnalytics() {
   for (let d = 1; d <= 30; d++) {
     let dayDone = 0;
     state.habits.forEach(h => {
-      if (state.checks[h.id] && state.checks[h.id][d]) dayDone++;
+      if (state.checks[h.id] && state.checks[h.id][d] === true) dayDone++;
     });
     const info = getDayInfo(d - 1);
     const dayPct = Math.round((dayDone / totalHabits) * 100);
@@ -366,7 +372,7 @@ function renderAnalytics() {
   `;
 
   const habitStats = state.habits.map(h => {
-    const done = Object.keys(state.checks[h.id] || {}).length;
+    const done = Object.values(state.checks[h.id] || {}).filter(v => v === true).length;
     totalDone += done;
     totalGoal += h.goal;
     const pct = Math.min(100, Math.round((done / h.goal) * 100));
@@ -593,7 +599,10 @@ function deletePromise(id) {
 /* ===== TA & TEACHING TABS ===== */
 function toggleTaCheck(taskId, dayIdx) {
   if (!state.taChecks[taskId]) state.taChecks[taskId] = {};
-  if (state.taChecks[taskId][dayIdx]) {
+  const cur = state.taChecks[taskId][dayIdx];
+  if (cur === true) {
+    state.taChecks[taskId][dayIdx] = 'missed';
+  } else if (cur === 'missed') {
     delete state.taChecks[taskId][dayIdx];
   } else {
     state.taChecks[taskId][dayIdx] = true;
@@ -639,19 +648,21 @@ function renderTaTasks() {
   state.taTasks.forEach(t => {
     const goal = t.goal || 20;
     const checks = state.taChecks[t.id] || {};
-    const doneCount = Object.keys(checks).length;
+    const doneCount = Object.values(checks).filter(v => v === true).length;
     const pct = Math.min(100, Math.round((doneCount / goal) * 100));
 
     let cellsHtml = '';
     days.forEach((info, i) => {
       const dayNum = i + 1;
-      const isChecked = !!checks[dayNum];
-      const wClass = isChecked ? getWeekClass(dayNum) : '';
+      const val = checks[dayNum];
+      const isChecked = val === true;
+      const isMissed = val === 'missed';
+      const wClass = isChecked ? getWeekClass(dayNum) : (isMissed ? 'bg-red-500/20 border-red-500/60 text-red-400' : '');
       const borderRight = (dayNum === 1 || dayNum === 8 || dayNum === 15 || dayNum === 22 || dayNum === 29) ? 'border-r border-surface-700/60' : '';
       cellsHtml += `
         <td class="py-1.5 px-0.5 text-center ${borderRight}">
           <button onclick="toggleTaCheck('${t.id}', ${dayNum})" title="${info.shortDay} ${info.faDate}" class="habit-check ${wClass}">
-            ${isChecked ? '✓' : ''}
+            ${isChecked ? '✓' : (isMissed ? '✕' : '')}
           </button>
         </td>
       `;
@@ -1008,24 +1019,36 @@ function renderTodayView() {
   const habitsEl = document.getElementById('today-habits-list');
   habitsEl.innerHTML = '';
   state.habits.filter(h => !h.daysOfWeek || h.daysOfWeek.includes(dow)).forEach(h => {
-    const checked = !!(state.checks[h.id] && state.checks[h.id][dayIdx]);
+    const val = state.checks[h.id] && state.checks[h.id][dayIdx];
+    const isDone = val === true;
+    const isMissed = val === 'missed';
+    const btnCls = isDone
+      ? 'bg-amber-500 border-amber-400 text-black'
+      : (isMissed ? 'bg-red-500/20 border-red-500/60 text-red-400' : 'bg-surface-800 border-surface-600 text-transparent');
+    const txtCls = isDone ? 'line-through text-surface-600' : (isMissed ? 'text-red-400/80 line-through' : 'text-slate-200');
     habitsEl.innerHTML += `
-      <label class="flex items-center gap-3 bg-surface-850 border border-surface-700/60 rounded-xl px-3 py-2.5 cursor-pointer">
-        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCheck('${h.id}', ${dayIdx}); renderTodayView();" class="w-4 h-4 accent-amber-500 rounded" />
-        <span class="text-xs ${checked ? 'line-through text-surface-600' : 'text-slate-200'}">${h.icon} ${h.name}</span>
-      </label>
+      <div onclick="toggleCheck('${h.id}', ${dayIdx}); renderTodayView();" class="flex items-center gap-3 bg-surface-850 border border-surface-700/60 rounded-xl px-3 py-2.5 cursor-pointer select-none">
+        <span class="w-5 h-5 rounded-md border flex items-center justify-center text-xs font-bold shrink-0 ${btnCls}">${isDone ? '✓' : (isMissed ? '✕' : '')}</span>
+        <span class="text-xs ${txtCls}">${h.icon} ${h.name}</span>
+      </div>
     `;
   });
 
   const taEl = document.getElementById('today-ta-list');
   taEl.innerHTML = '';
   state.taTasks.forEach(t => {
-    const checked = !!(state.taChecks[t.id] && state.taChecks[t.id][dayIdx]);
+    const val = state.taChecks[t.id] && state.taChecks[t.id][dayIdx];
+    const isDone = val === true;
+    const isMissed = val === 'missed';
+    const btnCls = isDone
+      ? 'bg-indigo-500 border-indigo-400 text-white'
+      : (isMissed ? 'bg-red-500/20 border-red-500/60 text-red-400' : 'bg-surface-800 border-surface-600 text-transparent');
+    const txtCls = isDone ? 'line-through text-surface-600' : (isMissed ? 'text-red-400/80 line-through' : 'text-slate-200');
     taEl.innerHTML += `
-      <label class="flex items-center gap-3 bg-surface-850 border border-surface-700/60 rounded-xl px-3 py-2.5 cursor-pointer">
-        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTaCheck('${t.id}', ${dayIdx}); renderTodayView();" class="w-4 h-4 accent-indigo-500 rounded" />
-        <span class="text-xs ${checked ? 'line-through text-surface-600' : 'text-slate-200'}">${t.text}</span>
-      </label>
+      <div onclick="toggleTaCheck('${t.id}', ${dayIdx}); renderTodayView();" class="flex items-center gap-3 bg-surface-850 border border-surface-700/60 rounded-xl px-3 py-2.5 cursor-pointer select-none">
+        <span class="w-5 h-5 rounded-md border flex items-center justify-center text-xs font-bold shrink-0 ${btnCls}">${isDone ? '✓' : (isMissed ? '✕' : '')}</span>
+        <span class="text-xs ${txtCls}">${t.text}</span>
+      </div>
     `;
   });
 
@@ -1050,6 +1073,70 @@ function exportBackup() {
   a.click();
 }
 
+function exportCalendarICS() {
+  const pad = n => String(n).padStart(2, '0');
+  const formatICSDate = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+  let events = [];
+
+  (state.promises || []).forEach((p, idx) => {
+    if (!p.dueDate) return;
+    const dt = p.dueDate.replace(/-/g, '');
+    events.push([
+      'BEGIN:VEVENT',
+      `UID:aliflow-promise-${p.id || idx}@aliflow`,
+      `DTSTAMP:${nowStamp}`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `SUMMARY:${esc('قول به خودم: ' + p.title)}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:Reminder',
+      'TRIGGER:-PT15H',
+      'END:VALARM',
+      'END:VEVENT'
+    ].join('\r\n'));
+  });
+
+  const today = new Date();
+  const allClasses = [
+    ...(state.classes?.online || []).map(c => ({ ...c, kind: 'آنلاین' })),
+    ...(state.classes?.inperson || []).map(c => ({ ...c, kind: 'حضوری' }))
+  ];
+  allClasses.forEach((c, idx) => {
+    const dt = formatICSDate(today);
+    events.push([
+      'BEGIN:VEVENT',
+      `UID:aliflow-class-${c.id || idx}@aliflow`,
+      `DTSTAMP:${nowStamp}`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `SUMMARY:${esc(`کلاس ${c.kind}: ${c.name} (${c.time || ''})`)}`,
+      'END:VEVENT'
+    ].join('\r\n'));
+  });
+
+  if (events.length === 0) {
+    alert('موردی (قول یا کلاس) برای خروجی تقویم وجود ندارد.');
+    return;
+  }
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//AliFlow OS//myLife//FA',
+    'CALSCALE:GREGORIAN',
+    ...events,
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `AliFlow-Calendar-${new Date().toISOString().slice(0, 10)}.ics`;
+  a.click();
+}
+
 function importBackup(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -1068,7 +1155,7 @@ function importBackup(event) {
   reader.readAsText(file);
 }
 
-/* ===== CLOUD SYNC (SUPABASE) ===== */
+/* ===== CLOUD SYNC (FIREBASE FIRESTORE) ===== */
 const CLOUD_CFG_KEY = 'aliflow_cloud_cfg';
 
 function getCloudConfig() {
@@ -1092,7 +1179,7 @@ function openCloudModal() {
 }
 
 function saveCloudConfig() {
-  const url = document.getElementById('cloud-url').value.trim().replace(/\/$/, '');
+  const url = document.getElementById('cloud-url').value.trim();
   const key = document.getElementById('cloud-key').value.trim();
   if (!url || !key) return;
   localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ url, key }));
@@ -1105,17 +1192,18 @@ async function pushToCloud() {
   const cfg = getCloudConfig();
   if (!cfg || !cfg.url || !cfg.key) return;
   try {
-    await fetch(`${cfg.url}/rest/v1/aliflow_state`, {
-      method: 'POST',
-      headers: {
-        'apikey': cfg.key,
-        'Authorization': `Bearer ${cfg.key}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify({ id: 'ali_main', data: state, updated_at: new Date().toISOString() })
+    const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.url)}/databases/(default)/documents/aliflow_state/ali_main?key=${encodeURIComponent(cfg.key)}`;
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          dataJson: { stringValue: JSON.stringify(state) },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
+      })
     });
-    updateCloudDot(true);
+    updateCloudDot(res.ok);
   } catch (e) {
     updateCloudDot(false);
   }
@@ -1125,24 +1213,26 @@ async function pullFromCloud() {
   const cfg = getCloudConfig();
   if (!cfg || !cfg.url || !cfg.key) return;
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/aliflow_state?id=eq.ali_main&select=data`, {
-      headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
-    });
-    const rows = await res.json();
-    if (rows && rows.length > 0 && rows[0].data) {
-      state = rows[0].data;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      init();
-      updateCloudDot(true);
+    const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.url)}/databases/(default)/documents/aliflow_state/ali_main?key=${encodeURIComponent(cfg.key)}`;
+    const res = await fetch(endpoint);
+    if (!res.ok) {
+      updateCloudDot(false);
+      return;
     }
+    const doc = await res.json();
+    const raw = doc?.fields?.dataJson?.stringValue;
+    if (raw && raw !== JSON.stringify(state)) {
+      state = JSON.parse(raw);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+    updateCloudDot(true);
   } catch (e) {
     updateCloudDot(false);
   }
 }
 
-function init() {
-  const todayFa = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-  document.getElementById('today-date-label').textContent = `امروز: ${todayFa}`;
+function renderAll() {
   renderPromises();
   renderHabitsTab();
   renderTaTasks();
@@ -1150,9 +1240,18 @@ function init() {
   renderTeachingTasks();
   renderFinanceMatrix();
   renderTodayView();
+}
+
+function init() {
+  const todayFa = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  document.getElementById('today-date-label').textContent = `امروز: ${todayFa}`;
+  renderAll();
   updateCloudDot(!!getCloudConfig());
   pullFromCloud();
   checkOverduePromises();
 }
 
 init();
+setInterval(() => {
+  if (document.visibilityState === 'visible') pullFromCloud();
+}, 30000);
