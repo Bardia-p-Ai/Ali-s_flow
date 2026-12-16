@@ -108,8 +108,11 @@
         <button onclick="openAddChallengeModal()" class="bg-surface-800 hover:bg-surface-700 border border-surface-700 text-amber-300 text-xs font-bold px-3 py-2 rounded-xl transition-colors">
           🔥 چالش جدید
         </button>
-        <button onclick="openCloudModal()" title="همگام‌سازی ابری (Supabase)" class="bg-surface-800 hover:bg-surface-700 border border-surface-700 text-indigo-300 text-xs font-bold px-2.5 py-2 rounded-xl transition-colors">
+        <button onclick="openCloudModal()" title="همگام‌سازی ابری (Firebase Firestore)" class="bg-surface-800 hover:bg-surface-700 border border-surface-700 text-indigo-300 text-xs font-bold px-2.5 py-2 rounded-xl transition-colors">
           ☁️ <span id="cloud-status-dot" class="inline-block w-2 h-2 rounded-full bg-slate-500 mr-1"></span>
+        </button>
+        <button onclick="exportCalendarICS()" title="خروجی تقویم گوگل (.ics)" class="bg-surface-800 hover:bg-surface-700 border border-surface-700 text-amber-300 text-xs font-bold px-2.5 py-2 rounded-xl transition-colors">
+          📅 تقویم
         </button>
         <button onclick="exportBackup()" title="دانلود بکاپ JSON" class="bg-surface-800 hover:bg-surface-700 border border-surface-700 text-emerald-400 text-xs font-bold px-2.5 py-2 rounded-xl transition-colors">
           💾 بکاپ
@@ -439,19 +442,19 @@
     </div>
   </div>
 
-  <!-- CLOUD SYNC MODAL (Supabase) -->
+  <!-- CLOUD SYNC MODAL (Firebase Firestore) -->
   <div id="cloud-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-surface-900 border border-surface-700 rounded-2xl w-full max-w-md p-5 space-y-4">
-      <h3 class="text-base font-bold text-white">☁️ اتصال به همگام‌سازی ابری (Supabase)</h3>
-      <p class="text-[11px] text-surface-600 leading-relaxed">برای سینک شدن بین گوشی و لپ‌تاپ، آدرس پروژه و کلید عمومی (Anon Key) Supabase خود را وارد کنید.</p>
+      <h3 class="text-base font-bold text-white">☁️ اتصال به همگام‌سازی ابری (Firebase Firestore)</h3>
+      <p class="text-[11px] text-surface-600 leading-relaxed">برای سینک شدن بین گوشی و لپ‌تاپ، <b>Project ID</b> و <b>Web API Key</b> پروژه Firebase خود را وارد کنید (کالکشن <code>aliflow_state</code>).</p>
       <div class="space-y-3">
         <div>
-          <label class="text-xs text-surface-600 block mb-1">Supabase URL</label>
-          <input id="cloud-url" type="text" placeholder="https://xxxx.supabase.co" class="w-full bg-surface-800 border border-surface-700 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500" dir="ltr" />
+          <label class="text-xs text-surface-600 block mb-1">Firebase Project ID</label>
+          <input id="cloud-url" type="text" placeholder="my-aliflow-project" class="w-full bg-surface-800 border border-surface-700 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500" dir="ltr" />
         </div>
         <div>
-          <label class="text-xs text-surface-600 block mb-1">Supabase Anon Key</label>
-          <input id="cloud-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full bg-surface-800 border border-surface-700 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500" dir="ltr" />
+          <label class="text-xs text-surface-600 block mb-1">Firebase Web API Key</label>
+          <input id="cloud-key" type="password" placeholder="AIzaSy..." class="w-full bg-surface-800 border border-surface-700 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-brand-500" dir="ltr" />
         </div>
       </div>
       <div class="flex justify-between items-center pt-2">
